@@ -91,6 +91,23 @@ render_leaderboard <- function(res) {
   out$`±4`         <- lb$within_four
   out$`Worst miss` <- lb$worst_miss
 
+  ## Two different questions, deliberately side by side. "Within reach" is the
+  ## ceiling: everything still recoverable if every club drifts the entrant's
+  ## way by the measured average for this stage of the season. "Projected
+  ## final" is the expectation: real seasons replayed against today's table,
+  ## so it carries the downside and the skew the ceiling cannot.
+  ## Displayed whole, though the drift behind it is fractional. Rounded half
+  ## UP rather than with sprintf("%.0f"), whose round-half-to-even would send
+  ## 30.5 down to 30 and tie it with a genuine 30.0 while sending 21.5 up --
+  ## two entrants swapping order on a rounding rule nobody can see.
+  out$`Within reach` <- sprintf("+%d", as.integer(floor(lb$within_reach + 0.5)))
+
+  ## The scenario projection is deliberately computed but not shown. It stays
+  ## on the leaderboard as `projected`, `proj_lo` and `proj_hi` -- the mean and
+  ## the middle 80% of the replayed seasons -- so any page can pick it up
+  ## without recomputing, and so the backtest in analyse_movement.R keeps
+  ## something to test. Add a column here to surface it again.
+
   ## The banner above already explains a closed scoring window, so the caption
   ## only carries the scoring direction once points actually count.
   cap <- if (!isTRUE(res$scoring_active)) NULL else paste0("Score = ", arrow)

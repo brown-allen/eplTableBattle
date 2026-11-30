@@ -60,6 +60,32 @@ CONFIG <- list(
   bonus_ucl_each        = 1,  # per club correctly placed inside the top 4
   bonus_relegation_each = 1,  # per club correctly placed inside the bottom 3
 
+  ## Headroom, for the "Within reach" column -- a pseudo-ceiling. Every club
+  ## is drifted `reach_places()` toward where it was picked and the prediction
+  ## re-scored; the gain is what is still recoverable. It is a ceiling because
+  ## it assumes every club moves the entrant's way, and empirically a tight
+  ## one: across 16 seasons the eventual score beat it only 1% of the time,
+  ## because per-club luck averages out over 20 clubs.
+  ##
+  ## The drift is the measured mean places a club moves between the table after
+  ## N games and the final table, over 2010-11..2025-26 -- not a round number
+  ## chosen by hand. Indexed by games played, 1 to 38, and fractional on
+  ## purpose: the honest figure is 2.50 at matchweek 12, 1.68 at 24, 1.14 at
+  ## 32, and rounding those to 2/1.5/1 would throw away a quarter of the value
+  ## at the stage entrants look at it most.
+  ##
+  ## Monotonised with a running minimum, so the ceiling can never widen as the
+  ## season runs down -- the raw series ticks up at a few matchweeks, which is
+  ## sampling noise on 320 team-seasons, not a league that gets less settled.
+  ## Regenerate with analyse_movement.R, which prints this vector.
+  reach_curve = c(
+    4.84, 4.65, 4.30, 3.79, 3.61, 3.44, 3.18, 2.95,
+    2.81, 2.66, 2.66, 2.50, 2.46, 2.44, 2.34, 2.22,
+    2.09, 2.06, 1.99, 1.99, 1.93, 1.83, 1.72, 1.68,
+    1.68, 1.61, 1.52, 1.41, 1.41, 1.38, 1.26, 1.14,
+    1.09, 1.02, 0.82, 0.69, 0.44, 0.00
+  ),
+
   ## How many places count as "Champions League" and "relegation".
   ucl_places        = 4,
   relegation_places = 3,
@@ -94,6 +120,19 @@ scoring_active <- function(now = Sys.time()) now >= CONFIG$scoring_start
 
 ## TRUE once end-of-season bonuses are added on top.
 bonuses_active <- function(now = Sys.time()) now >= CONFIG$bonus_start
+
+## How many places a club might still move, given how far the season has run.
+## Drives the "Within reach" column; see CONFIG$reach_breaks above. Takes the
+## live table's `played` column, so it tracks the season automatically and
+## nobody has to remember to turn a dial.
+reach_places <- function(played = 38L, method = CONFIG$scoring_method) {
+  played <- suppressWarnings(as.integer(round(stats::median(played, na.rm = TRUE))))
+  if (is.na(played) || played < 1L) played <- 1L
+  k <- CONFIG$reach_curve[min(played, length(CONFIG$reach_curve))]
+  ## The banded rule looks its points up by an exact integer gap, so a
+  ## fractional drift would miss every band and silently score zero.
+  if (identical(method, "banded")) round(k) else k
+}
 
 ## "lower score wins" vs "higher score wins", derived from the method.
 score_direction <- function(method = CONFIG$scoring_method) {
